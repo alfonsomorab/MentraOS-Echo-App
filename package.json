@@ -1,5 +1,5 @@
 {
-  "name": "mentraos-cloud-example-app",
+  "name": "echo-app",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
@@ -7,11 +7,11 @@
     "dev": "bun --hot src/index.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "author": "",
+  "author": "Alfonso Mora",
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "@mentra/sdk": "^2.0.3",
+    "@mentra/sdk": "^2.1.22",
     "express": "^4.21.2",
     "ws": "^8.18.1"
   },
