@@ -1,6 +1,6 @@
 # MentraOS Echo App
 
-This app is modified to reproduce the echo cancellation issue described in [GitHub Issue #1036](https://github.com/Mentra-Community/MentraOS/issues/1036). It demonstrates the echo problem by taking transcribed speech and playing it back through the `.speak()` method, which should trigger echo loops if echo cancellation isn't working properly.
+This app is designed to reproduce the echo cancellation issue described in [GitHub Issue #1036](https://github.com/Mentra-Community/MentraOS/issues/1036). It demonstrates the echo problem by taking transcribed speech and playing it back through the `.speak()` method, which should trigger echo loops if echo cancellation isn't working properly.
 
 **Echo Test Functionality:**
 - Captures speech via MentraOS transcription 
@@ -8,7 +8,7 @@ This app is modified to reproduce the echo cancellation issue described in [GitH
 - Tests for audio echo loops in the TTS → microphone → STT chain
 - Provides visual feedback on glasses and console logging
 
-The app also demonstrates React-based webview integration using the `@mentra/react` library. Check out the full [MentraOS React Documentation](https://docs.mentra.glass/react-webviews) for more details.
+This is a backend-only MentraOS app built with the `@mentra/sdk`. It runs as a server that handles MentraOS sessions and transcription events.
 
 ## Prerequisites
 
@@ -20,11 +20,7 @@ The app also demonstrates React-based webview integration using the `@mentra/rea
 
 ### 1. Setup Your Repo
 
-1. Create a new repo from this template using the `Use this template` dropdown in the upper right or the following command: `gh repo create --template Mentra-Community/MentraOS-React-Example-App`
-
-    ![Create repo from template](https://github.com/user-attachments/assets/c10e14e8-2dc5-4dfa-adac-dd334c1b73a5)
-
-2. Clone your new repo locally: `git clone <your-repo-url>`
+1. Clone this repository locally: `git clone <repo-url>`
 
 ### 2. Set Up Environment
 
@@ -42,7 +38,7 @@ The app also demonstrates React-based webview integration using the `@mentra/rea
 
   ```env
   PORT=3000
-  PACKAGE_NAME=com.yourname.reactexampleapp
+  PACKAGE_NAME=org.yourname.appname
   MENTRAOS_API_KEY=your_api_key_from_console
   ```
 
@@ -63,12 +59,14 @@ For development with hot reload:
 bun run dev
 ```
 
-This starts:
-- Backend server on port 3000 (with echo test logic)
-- React dev server on port 5173 (with proxy to backend)
+For production:
+
+```bash
+bun run start
+```
 
 **Echo Testing:**
-- Open the webview from MentraOS manager app
+- Open the app from MentraOS manager app
 - Speak into your connected device
 - The app will automatically play back your words through `.speak()`
 - Listen for potential echo/feedback loops
@@ -77,7 +75,7 @@ This starts:
 ### 5. Expose with ngrok
 
 ```bash
-ngrok http --url=<YOUR_NGROK_URL> 5173
+ngrok http --url=<YOUR_NGROK_URL> 3000
 ```
 
 ## Architecture
@@ -87,19 +85,13 @@ ngrok http --url=<YOUR_NGROK_URL> 5173
 │   MentraOS Manager  │
 │        App          │
 └──────────┬──────────┘
-           │ Opens webview with token
-           ▼
-┌─────────────────────┐
-│   React Frontend    │
-│   (@mentra/react)   │
-└──────────┬──────────┘
-           │ Authenticated SSE connection
+           │ Opens app session
            ▼
 ┌─────────────────────┐
 │   Backend Server    │
 │    (@mentra/sdk)    │
 └──────────┬──────────┘
-           │ Receives transcriptions
+           │ Receives transcriptions & plays audio
            ▼
 ┌─────────────────────┐
 │   MentraOS Session  │
@@ -114,120 +106,80 @@ ngrok http --url=<YOUR_NGROK_URL> 5173
 1. **Speech Capture**: MentraOS glasses capture audio and send to cloud for transcription
 2. **Text Playback**: Final transcripts are automatically sent to `session.audio.speak()` 
 3. **Echo Loop Detection**: If echo cancellation fails, the played audio gets re-captured by microphone
-4. **Visual Feedback**: Glasses display shows "Echo Test: [text]" when playing back
+4. **Visual Feedback**: Glasses display shows "You said: [text]" when playing back
 5. **Error Handling**: Console logs and display show audio playback failures
-
-### Frontend (React)
-
-1. **Authentication**: The `MentraAuthProvider` automatically extracts and verifies the user token
-2. **SSE Connection**: Establishes a Server-Sent Events connection to receive live updates
-3. **UI Updates**: Displays transcripts in real-time with connection status
 
 ### Backend (Express + MentraOS SDK)
 
 1. **Session Management**: Handles MentraOS sessions when users activate the app
 2. **Echo Test Logic**: Routes transcriptions to `.speak()` method for echo testing
-3. **Transcript Relay**: Receives transcription events and forwards them via SSE
-4. **Authentication**: SDK middleware validates user tokens automatically
+3. **Visual Display**: Shows transcribed text on glasses using `session.layouts.showTextWall()`
+4. **Event Handling**: Listens for transcription, button press, and battery events
 
 ## Project Structure
 
 ```
-MentraOS-React-Example-App/
+MentraOS-Echo-App/
 ├── src/
-│   ├── index.ts              # Backend server
-│   └── frontend/
-│       ├── main.tsx          # React entry point
-│       ├── App.tsx           # Main app component
-│       ├── components/
-│       │   └── TranscriptDisplay.tsx
-│       └── index.css         # Tailwind CSS imports
-├── index.html                # Vite entry HTML
-├── vite.config.ts            # Vite configuration
+│   └── index.ts              # Main backend server and app logic
+├── .env.example              # Environment variables template
+├── package.json              # Dependencies and scripts
 ├── tsconfig.json             # TypeScript config
-├── package.json              # Dependencies
 └── README.md                 # This file
 ```
 
 ## Key Components
 
-### TranscriptDisplay Component
+### Main Server Class (`ExampleMentraOSApp`)
 
-Handles the SSE connection and displays live transcripts:
-
-```typescript
-const TranscriptDisplay: React.FC = () => {
-  const { frontendToken } = useMentraAuth();
-  const [currentTranscript, setCurrentTranscript] = useState<string>('');
-  // ... SSE connection logic
-};
-```
-
-### Backend SSE Endpoint
-
-Streams transcript updates to connected clients:
+Extends `AppServer` from `@mentra/sdk` and handles all app functionality:
 
 ```typescript
-app.get('/api/transcripts', (req: AuthenticatedRequest, res) => {
-  // Set up SSE headers
-  res.writeHead(200, {
-    'Content-Type': 'text/event-stream',
-    // ...
-  });
-  // Stream updates
-});
+class ExampleMentraOSApp extends AppServer {
+  protected async onSession(session: AppSession, sessionId: string, userId: string): Promise<void> {
+    // Show welcome message
+    session.layouts.showTextWall("Example App is ready!");
+
+    // Handle transcriptions and echo test
+    session.events.onTranscription(async (data) => {
+      if (data.isFinal && data.text.trim().length > 0) {
+        // Echo the transcribed text back through speak()
+        await session.audio.speak(data.text, { volume: 0.8 });
+      }
+    });
+  }
+}
 ```
 
 ## Development Tips
 
-1. **Hot Reload**: The frontend supports hot module replacement for instant updates
-2. **Backend Changes**: Backend changes require a restart (or use `bun --watch`)
-3. **Testing Auth**: Test through the MentraOS manager app for proper authentication
-
-## Production Deployment
-
-For production:
-
-1. Build:
-   ```bash
-   bun run build:prod
-   ```
-2. Run:
-   ```bash
-   bun run start:prod
-   ```
-
-3. Deploy to your preferred hosting service.  See [DEPLOYMENT-single-server.md](DEPLOYMENT-single-server.md) for more details.
+1. **Hot Reload**: Use `bun run dev` for development with hot reloading
+2. **Debugging**: Check both console output and glasses display for feedback
+3. **Testing**: Test through the MentraOS manager app for proper session handling
 
 ## Common Issues
 
-### "Not Authenticated" Message
-- Ensure you're opening the webview from the MentraOS manager app
-- Check that your app URL in the Developer Console is correct
+### App Not Loading
+- Ensure your app URL in the Developer Console matches your ngrok URL
+- Check that the server is running and accessible
+- Verify your API key and package name are correct in `.env`
 
 ### No Transcripts Appearing
 - Verify MICROPHONE permission is enabled in Developer Console
-- Check the browser console for SSE connection errors
 - Ensure you're speaking clearly near the device
+- Check console logs for transcription events
 
 ### Echo Test Issues
 - **No Audio Playback**: Check console for "Echo Test: Failed to play audio" messages
 - **No Echo Detected**: This might indicate echo cancellation is working properly
 - **Overwhelming Echo**: If feedback gets too loud, the app uses 0.8 volume to moderate it
-- **Error Messages**: Check both browser console and glasses display for error details
-
-### SSE Connection Errors
-- Check that your backend is running and accessible
-- Verify CORS settings if frontend/backend are on different domains
-- Look for authentication errors in backend logs
+- **Error Messages**: Check both console output and glasses display for error details
 
 
 ## Resources
 
 - [Echo Cancellation Issue #1036](https://github.com/Mentra-Community/MentraOS/issues/1036)
-- [MentraOS SDK Audio Documentation](https://docs.mentra.glass/reference)
+- [MentraOS SDK Documentation](https://docs.mentra.glass/reference)
 - [MentraOS Docs](https://docs.mentra.glass)
-- [React Webviews Guide](https://docs.mentra.glass/react-webviews)
-- [Deployment Guide](DEPLOYMENT-single-server.md)
-- [Seperate Frontend/Backend Servers Deployment Guide](DEPLOYMENT-separate-servers.md)
+- [MentraOS Display Example App](https://github.com/Mentra-Community/MentraOS-Display-Example-App) (template used)
 - [Discord Community](https://discord.gg/5ukNvkEAqT)

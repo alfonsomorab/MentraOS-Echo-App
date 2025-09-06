@@ -21,14 +21,38 @@ class ExampleMentraOSApp extends AppServer {
 
     // Handle real-time transcription
     // requires microphone permission to be set in the developer console
-    session.events.onTranscription((data) => {
-      if (data.isFinal) {
-        session.layouts.showTextWall("You said: " + data.text, {
-          view: ViewType.MAIN,
-          durationMs: 3000
-        });
+    session.events.onTranscription(async (data) => {
+
+      try {
+        if (data.isFinal && data.text.trim().length > 0) {
+
+          console.log(`Echo Test: Playing back transcribed text: "${data.text}"`);
+
+          session.layouts.showTextWall("You said: " + data.text, {
+            view: ViewType.MAIN,
+            durationMs: 3000
+          });
+
+          // Play the transcribed text back through .speak() - this should trigger echo if not properly cancelled
+          const result = await session.audio.speak(data.text, {
+            volume: 0.8 // Use moderate volume to avoid overwhelming feedback
+          });
+          
+          if (!result.success) {
+            console.error(`Echo Test: Failed to play audio: ${result.error}`);
+            session.layouts.showTextWall(`Echo Test Error: ${result.error}`);
+          }
+        }
       }
-    })
+      catch (error) {
+        console.error("Error handling transcription:", error);
+      }
+
+    });
+
+    session.events.onButtonPress((data) => {
+      console.log('Button pressed:', data);
+    });
 
     session.events.onGlassesBattery((data) => {
       console.log('Glasses battery:', data);
